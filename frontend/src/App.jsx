@@ -1,26 +1,19 @@
 
+import { useState } from 'react'
 import './App.css'
 import Dashboard from './Dashboard'
-import { useState } from 'react'
 
 function App() {
 const [isLoggedIn, setIsLoggedIn] = useState(false)
 
-// Mostrar el panel principal
 if (isLoggedIn) {
-return (
-<Dashboard
-onLogout={() => setIsLoggedIn(false)}
-/>
-)
+return <Dashboard onLogout={() => setIsLoggedIn(false)} />
 }
 
 return (
 <div className="login-page">
-
 <section className="login-brand">
 <div className="brand-inner">
-
 <img
 className="brand-logo"
 src="/image/podstudio-brand.png.jpeg"
@@ -31,9 +24,7 @@ alt="PodStudio"
 <h1 className="brand-title">PodStudio</h1>
 <p className="brand-subtitle">Tu espacio para crear</p>
 
-<h2 className="brand-headline">
-Da voz a tus ideas
-</h2>
+<h2 className="brand-headline">Da voz a tus ideas</h2>
 
 <p className="brand-copy">
 Graba, organiza y comparte tus podcasts desde un solo lugar.
@@ -43,13 +34,11 @@ Graba, organiza y comparte tus podcasts desde un solo lugar.
 <span className="brand-headphones">🎧</span>
 <span>Tu próxima gran historia empieza aquí</span>
 </div>
-
 </div>
 </section>
 
 <main className="login-content">
 <div className="login-card">
-
 <div className="login-icon">🎙️</div>
 <span className="login-kicker">Bienvenido de nuevo</span>
 
@@ -62,7 +51,6 @@ event.preventDefault()
 setIsLoggedIn(true)
 }}
 >
-
 <label className="input-group">
 <span aria-hidden="true">✉</span>
 <input
@@ -95,17 +83,13 @@ Recordar mi sesión
 <button type="submit" className="login-button">
 Entrar
 </button>
-
 </form>
 
 <p className="register-text">
-¿No tienes cuenta? 
-
+¿No tienes cuenta? Contacta al administrador.
 </p>
-
 </div>
 </main>
-
 </div>
 )
 }
