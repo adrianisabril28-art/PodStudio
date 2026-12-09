@@ -1,415 +1,436 @@
-
 import { useState } from 'react'
 import './Dashboard.css'
 
-const initialData = {
-  estudios: [
-{ id: 1, nombre: 'Estudio Central', ubicacion: 'Bogotá', capacidad: 5, estado: 'Disponible' },
-{ id: 2, nombre: 'Estudio Pro', ubicacion: 'Bogotá', capacidad: 8, estado: 'Ocupado' }
-  ],
-  sesiones: [
-{ id: 1, cliente: 'Laura Gómez', estudio: 'Estudio Central', fecha: '2026-12-10', hora: '16:00', estado: 'Confirmada' },
-{ id: 2, cliente: 'Carlos Rodríguez', estudio: 'Estudio Pro', fecha: '2026-12-12', hora: '14:00', estado: 'Pendiente' }
-  ],
-  usuarios: [
-{ id: 1, nombre: 'Zaida', correo: 'zaida@podstudio.com', rol: 'Administrador' },
-{ id: 2, nombre: 'Laura Gómez', correo: 'laura@podstudio.com', rol: 'Usuario' }
-  ]
+const datosIniciales = {
+estudios: [
+{
+id: 1,
+nombre: 'Estudio Central',
+ubicacion: 'Bogotá',
+capacidad: 5,
+estado: 'Disponible',
+},
+{
+id: 2,
+nombre: 'Estudio Pro',
+ubicacion: 'Bogotá',
+capacidad: 8,
+estado: 'Ocupado',
+},
+],
+sesiones: [
+{
+id: 1,
+cliente: 'Laura Gómez',
+estudio: 'Estudio Central',
+fecha: '2026-12-10',
+hora: '16:00',
+estado: 'Confirmada',
+},
+{
+id: 2,
+cliente: 'Carlos Rodríguez',
+estudio: 'Estudio Pro',
+fecha: '2026-12-12',
+hora: '14:00',
+estado: 'Pendiente',
+},
+],
+usuarios: [
+{
+id: 1,
+nombre: 'Zaida',
+correo: 'zaida@podstudio.com',
+rol: 'Administrador',
+},
+{
+id: 2,
+nombre: 'Laura Gómez',
+correo: 'laura@podstudio.com',
+rol: 'Usuario',
+},
+],
 }
 
-const moduleConfig = {
-  estudios: {
-title: 'Gestión de Estudios',
-description: 'Administra los espacios disponibles para tus grabaciones.',
-fields: [
- { key: 'nombre', label: 'Nombre del estudio', placeholder: 'Ej. Estudio Central' },
- { key: 'ubicacion', label: 'Ubicación', placeholder: 'Ej. Bogotá' },
- { key: 'capacidad', label: 'Capacidad de personas', placeholder: 'Ej. 5', type: 'number' },
- { key: 'estado', label: 'Estado', placeholder: 'Disponible u Ocupado' }
+const configuracion = {
+estudios: {
+titulo: 'Gestión de Estudios',
+descripcion: 'Administra los espacios disponibles para grabar tus podcasts.',
+boton: 'Agregar estudio',
+campos: [
+{ name: 'nombre', label: 'Nombre del estudio', type: 'text' },
+{ name: 'ubicacion', label: 'Ubicación', type: 'text' },
+{ name: 'capacidad', label: 'Capacidad de personas', type: 'number' },
+{ name: 'estado', label: 'Estado', type: 'text' },
 ],
-columns: [
- { key: 'nombre', label: 'Estudio' },
- { key: 'ubicacion', label: 'Ubicación' },
- { key: 'capacidad', label: 'Capacidad' },
- { key: 'estado', label: 'Estado' }
-]
-  },
-  sesiones: {
-title: 'Gestión de Sesiones',
-description: 'Programa y administra las sesiones de grabación.',
-fields: [
- { key: 'cliente', label: 'Nombre del cliente', placeholder: 'Nombre del cliente' },
- { key: 'estudio', label: 'Estudio', placeholder: 'Nombre del estudio' },
- { key: 'fecha', label: 'Fecha', type: 'date' },
- { key: 'hora', label: 'Hora', type: 'time' },
- { key: 'estado', label: 'Estado', placeholder: 'Confirmada o Pendiente' }
+columnas: [
+{ key: 'nombre', label: 'Nombre' },
+{ key: 'ubicacion', label: 'Ubicación' },
+{ key: 'capacidad', label: 'Capacidad' },
+{ key: 'estado', label: 'Estado' },
 ],
-columns: [
- { key: 'cliente', label: 'Cliente' },
- { key: 'estudio', label: 'Estudio' },
- { key: 'fecha', label: 'Fecha' },
- { key: 'hora', label: 'Hora' },
- { key: 'estado', label: 'Estado' }
-]
-  },
-  usuarios: {
-title: 'Gestión de Usuarios',
-description: 'Administra las personas que utilizan PodStudio.',
-fields: [
- { key: 'nombre', label: 'Nombre completo', placeholder: 'Nombre del usuario' },
- { key: 'correo', label: 'Correo electrónico', placeholder: 'correo@ejemplo.com', type: 'email' },
- { key: 'rol', label: 'Rol', placeholder: 'Administrador o Usuario' }
+},
+sesiones: {
+titulo: 'Gestión de Sesiones',
+descripcion: 'Organiza las reservas y administra las sesiones de grabación.',
+boton: 'Agregar sesión',
+campos: [
+{ name: 'cliente', label: 'Nombre del cliente', type: 'text' },
+{ name: 'estudio', label: 'Estudio', type: 'text' },
+{ name: 'fecha', label: 'Fecha', type: 'date' },
+{ name: 'hora', label: 'Hora', type: 'time' },
+{ name: 'estado', label: 'Estado', type: 'text' },
 ],
-columns: [
- { key: 'nombre', label: 'Nombre' },
- { key: 'correo', label: 'Correo electrónico' },
- { key: 'rol', label: 'Rol' }
-]
-  }
+columnas: [
+{ key: 'cliente', label: 'Cliente' },
+{ key: 'estudio', label: 'Estudio' },
+{ key: 'fecha', label: 'Fecha' },
+{ key: 'hora', label: 'Hora' },
+{ key: 'estado', label: 'Estado' },
+],
+},
+usuarios: {
+titulo: 'Gestión de Usuarios',
+descripcion: 'Consulta y administra las cuentas de los usuarios de PodStudio.',
+boton: 'Agregar usuario',
+campos: [
+{ name: 'nombre', label: 'Nombre completo', type: 'text' },
+{ name: 'correo', label: 'Correo electrónico', type: 'email' },
+{ name: 'rol', label: 'Rol', type: 'text' },
+],
+columnas: [
+{ key: 'nombre', label: 'Nombre' },
+{ key: 'correo', label: 'Correo electrónico' },
+{ key: 'rol', label: 'Rol' },
+],
+},
+}
+
+function GestionSeccion({ tipo, datos, setDatos }) {
+const config = configuracion[tipo]
+const [formulario, setFormulario] = useState({})
+const [editando, setEditando] = useState(null)
+
+function actualizarCampo(event) {
+const { name, value } = event.target
+setFormulario((actual) => ({
+...actual,
+[name]: value,
+}))
+}
+
+function guardar(event) {
+event.preventDefault()
+
+const camposVacios = config.campos.some(
+(campo) => !String(formulario[campo.name] ?? '').trim()
+)
+
+if (camposVacios) {
+alert('Por favor, completa todos los campos.')
+return
+}
+
+const nuevoRegistro = {
+...formulario,
+...(tipo === 'estudios'
+? { capacidad: Number(formulario.capacidad) }
+: {}),
+}
+
+if (editando !== null) {
+setDatos((actuales) =>
+actuales.map((item) =>
+item.id === editando ? { ...item, ...nuevoRegistro } : item
+)
+)
+alert('Registro actualizado correctamente.')
+} else {
+setDatos((actuales) => [
+...actuales,
+{ id: Date.now(), ...nuevoRegistro },
+])
+alert('Registro agregado correctamente.')
+}
+
+setFormulario({})
+setEditando(null)
+}
+
+function editarRegistro(registro) {
+const valores = {}
+
+config.campos.forEach((campo) => {
+valores[campo.name] = registro[campo.name] ?? ''
+})
+
+setFormulario(valores)
+setEditando(registro.id)
+}
+
+function eliminarRegistro(id) {
+const confirmar = window.confirm('¿Seguro que deseas eliminar este registro?')
+
+if (!confirmar) return
+
+setDatos((actuales) => actuales.filter((item) => item.id !== id))
+}
+
+function cancelarEdicion() {
+setFormulario({})
+setEditando(null)
+}
+
+return (
+<section className="dashboard-section" id={tipo}>
+<div className="section-heading">
+<div>
+<span className="section-kicker">PODSTUDIO / ADMINISTRACIÓN</span>
+<h2>{config.titulo}</h2>
+<p>{config.descripcion}</p>
+</div>
+<span className="section-icon">
+{tipo === 'estudios' ? '🎙️' : tipo === 'sesiones' ? '📅' : '👥'}
+</span>
+</div>
+
+<form className="management-form" onSubmit={guardar}>
+<h3>{editando !== null ? 'Editar registro' : config.boton}</h3>
+
+<div className="form-grid">
+{config.campos.map((campo) => (
+<label className="form-field" key={campo.name}>
+<span>{campo.label}</span>
+<input
+type={campo.type}
+name={campo.name}
+value={formulario[campo.name] ?? ''}
+onChange={actualizarCampo}
+min={campo.type === 'number' ? '1' : undefined}
+required
+/>
+</label>
+))}
+</div>
+
+<div className="form-actions">
+<button className="primary-button" type="submit">
+{editando !== null ? 'Guardar cambios' : config.boton}
+</button>
+
+{editando !== null && (
+<button
+className="secondary-button"
+type="button"
+onClick={cancelarEdicion}
+>
+Cancelar
+</button>
+)}
+</div>
+</form>
+
+<div className="table-card">
+<div className="table-heading">
+<div>
+<h3>Registros</h3>
+<p>{datos.length} registro(s) en total</p>
+</div>
+</div>
+
+<div className="table-scroll">
+<table>
+<thead>
+<tr>
+{config.columnas.map((columna) => (
+<th key={columna.key}>{columna.label}</th>
+))}
+<th>Acciones</th>
+</tr>
+</thead>
+
+<tbody>
+{datos.length === 0 ? (
+<tr>
+<td colSpan={config.columnas.length + 1} className="empty-table">
+Todavía no hay registros. Puedes agregar uno con el formulario.
+</td>
+</tr>
+) : (
+datos.map((registro) => (
+<tr key={registro.id}>
+{config.columnas.map((columna) => (
+<td key={columna.key}>
+{registro[columna.key]}
+</td>
+))}
+<td>
+<div className="table-actions">
+<button
+type="button"
+className="edit-button"
+onClick={() => editarRegistro(registro)}
+>
+Editar
+</button>
+<button
+type="button"
+className="delete-button"
+onClick={() => eliminarRegistro(registro.id)}
+>
+Eliminar
+</button>
+</div>
+</td>
+</tr>
+))
+)}
+</tbody>
+</table>
+</div>
+</div>
+</section>
+)
 }
 
 function Dashboard({ onLogout }) {
-  const [pagina, setPagina] = useState('inicio')
-  const [datos, setDatos] = useState(initialData)
-  const [formulario, setFormulario] = useState({})
-  const [editando, setEditando] = useState(null)
+const [estudios, setEstudios] = useState(datosIniciales.estudios)
+const [sesiones, setSesiones] = useState(datosIniciales.sesiones)
+const [usuarios, setUsuarios] = useState(datosIniciales.usuarios)
 
-  const config = moduleConfig[pagina]
-
-  function abrirModulo(modulo) {
-setPagina(modulo)
-setFormulario({})
-setEditando(null)
-  }
-
-  function cambiarCampo(campo, valor) {
-setFormulario(actual => ({
- ...actual,
- [campo]: valor
-}))
-  }
-
-  function guardarRegistro(event) {
-event.preventDefault()
-
-const listaActual = datos[pagina]
-
-if (editando !== null) {
- setDatos(actual => ({
-...actual,
-[pagina]: actual[pagina].map(item =>
-  item.id === editando
-? { ...item, ...formulario }
-: item
-)
- }))
-} else {
- const nuevo = {
-...formulario,
-id: Date.now()
- }
-
- setDatos(actual => ({
-...actual,
-[pagina]: [...listaActual, nuevo]
- }))
-}
-
-setFormulario({})
-setEditando(null)
-  }
-
-  function editarRegistro(item) {
-setFormulario({ ...item })
-setEditando(item.id)
-window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  function eliminarRegistro(id) {
-if (window.confirm('¿Seguro que deseas eliminar este registro?')) {
- setDatos(actual => ({
-...actual,
-[pagina]: actual[pagina].filter(item => item.id !== id)
- }))
-
- if (editando === id) {
-setFormulario({})
-setEditando(null)
- }
-}
-  }
-
-  function cancelarEdicion() {
-setFormulario({})
-setEditando(null)
-  }
-
-  return (
+return (
 <div className="dashboard">
+<aside className="sidebar">
+<a className="sidebar-brand" href="#inicio">
+<span className="sidebar-logo">🎙️</span>
+<span>
+<strong>PodStudio</strong>
+<small>Panel de administración</small>
+</span>
+</a>
 
- <aside className="sidebar">
-<div className="sidebar-logo">
-  <span>🎙️</span>
-  <h2>PodStudio</h2>
-  <p>Tu espacio creativo</p>
-</div>
+<span className="sidebar-label">MENÚ PRINCIPAL</span>
 
 <nav className="sidebar-nav">
-  <button
-className={pagina === 'inicio' ? 'active' : ''}
-onClick={() => abrirModulo('inicio')}
-  >
-🏠 <span>Inicio</span>
-  </button>
-
-  <button
-className={pagina === 'estudios' ? 'active' : ''}
-onClick={() => abrirModulo('estudios')}
-  >
-🎛️ <span>Estudios</span>
-  </button>
-
-  <button
-className={pagina === 'sesiones' ? 'active' : ''}
-onClick={() => abrirModulo('sesiones')}
-  >
-🎧 <span>Sesiones</span>
-  </button>
-
-  <button
-className={pagina === 'usuarios' ? 'active' : ''}
-onClick={() => abrirModulo('usuarios')}
-  >
-👥 <span>Usuarios</span>
-  </button>
+<a href="#inicio" className="sidebar-link">
+<span>⌂</span> Inicio
+</a>
+<a href="#estudios" className="sidebar-link">
+<span>🎙️</span> Estudios
+</a>
+<a href="#sesiones" className="sidebar-link">
+<span>📅</span> Sesiones
+</a>
+<a href="#usuarios" className="sidebar-link">
+<span>👥</span> Usuarios
+</a>
 </nav>
 
+<div className="sidebar-bottom">
+<div className="sidebar-user">
+<div className="user-avatar">Z</div>
+<div>
+<strong>Zaida</strong>
+<small>Administrador</small>
+</div>
+</div>
+
 <button className="logout-button" onClick={onLogout}>
-  ↪ <span>Cerrar Sesión</span>
+<span>↪</span> Cerrar sesión
 </button>
- </aside>
+</div>
+</aside>
 
- <main className="dashboard-main">
-
+<main className="dashboard-main">
 <header className="topbar">
-  <div className="search-box">
-🔎
-<input type="search" placeholder="Buscar..." />
-  </div>
-
-  <div className="topbar-user">
-<span>🔔</span>
-<span className="avatar">Z</span>
-<strong>Hola, Zaida</strong>
-  </div>
+<div>
+<span className="topbar-eyebrow">ESPACIO DE TRABAJO</span>
+<h1>Panel principal</h1>
+</div>
+<div className="topbar-profile">
+<span className="online-dot"></span>
+<span>Hola, Zaida</span>
+<div className="user-avatar">Z</div>
+</div>
 </header>
 
-{pagina === 'inicio' && (
-  <>
-<section className="hero-banner">
-  <img
-className="hero-photo"
-src="/image/podstudio-banner.png"
-alt="Estudio de grabación"
-  />
-
-  <div className="hero-overlay"></div>
-
-  <div className="hero-text">
-<span className="hero-label">✦ TU ESPACIO CREATIVO</span>
-<h1>¡Bienvenida, Zaida!</h1>
+<div className="dashboard-content">
+<section className="welcome-section" id="inicio">
+<div className="welcome-copy">
+<span className="welcome-tag">✦ TU ESPACIO CREATIVO</span>
+<h2>Bienvenido a <span>PodStudio</span></h2>
 <p>
- Gestiona tus estudios y sesiones de forma fácil y segura.
+Organiza tus estudios, administra tus sesiones y gestiona
+los usuarios desde un solo lugar.
 </p>
-<button onClick={() => abrirModulo('estudios')}>
- Explorar Estudios →
-</button>
-  </div>
-
-  <div className="hero-onair">🔴 ON AIR</div>
+<a className="welcome-button" href="#estudios">
+Explorar módulos <span>→</span>
+</a>
+</div>
+<div className="welcome-decoration">🎧</div>
 </section>
 
-<section className="stats-grid">
-  <article className="stat-card">
-<span className="stat-icon purple">▦</span>
+<section className="stats-grid" aria-label="Resumen">
+<article className="stat-card">
+<div className="stat-icon purple">🎙️</div>
 <div>
- <p>Total Estudios</p>
- <h2>{datos.estudios.length}</h2>
+<span>Estudios registrados</span>
+<strong>{estudios.length}</strong>
 </div>
-  </article>
+</article>
 
-  <article className="stat-card">
-<span className="stat-icon blue">▣</span>
+<article className="stat-card">
+<div className="stat-icon pink">📅</div>
 <div>
- <p>Sesiones registradas</p>
- <h2>{datos.sesiones.length}</h2>
+<span>Sesiones registradas</span>
+<strong>{sesiones.length}</strong>
 </div>
-  </article>
+</article>
 
-  <article className="stat-card">
-<span className="stat-icon green">✓</span>
+<article className="stat-card">
+<div className="stat-icon blue">👥</div>
 <div>
- <p>Total Usuarios</p>
- <h2>{datos.usuarios.length}</h2>
+<span>Usuarios registrados</span>
+<strong>{usuarios.length}</strong>
 </div>
-  </article>
+</article>
 </section>
 
-<div className="dashboard-bottom">
-  <section className="sessions-section">
-<div className="section-heading">
- <h2>Próximas Sesiones</h2>
- <button onClick={() => abrirModulo('sesiones')}>
-Ver todas →
- </button>
+<div className="content-intro">
+<span className="section-kicker">GESTIONA TU PLATAFORMA</span>
+<h2>Todos tus módulos</h2>
+<p>
+Puedes recorrer cada módulo bajando por esta misma página.
+Usa el menú lateral para ir directamente a una sección.
+</p>
 </div>
 
-{datos.sesiones.slice(0, 4).map(sesion => (
- <article className="session-card" key={sesion.id}>
-<span className="session-icon">♫</span>
-<div className="session-info">
-  <strong>{sesion.cliente}</strong>
-  <p>{sesion.estudio}</p>
-</div>
-<div className="session-date">
-  <strong>{sesion.fecha}</strong>
-  <p>{sesion.hora}</p>
-</div>
-<span className="status">{sesion.estado}</span>
- </article>
-))}
-
-{datos.sesiones.length === 0 && (
- <p className="empty-message">No hay sesiones registradas.</p>
-)}
-  </section>
-
-  <aside className="podstudio-card">
-<span className="podstudio-icon">🎧</span>
-<h2>PodStudio</h2>
-<p>Tu espacio de creación musical y podcasts.</p>
-<span className="podstudio-decoration">♫</span>
-  </aside>
-</div>
-  </>
-)}
-
-{config && (
-  <section className="module-content">
-<div className="module-heading">
-  <div>
-<span className="hero-label">PODSTUDIO / ADMINISTRACIÓN</span>
-<h1>{config.title}</h1>
-<p>{config.description}</p>
-  </div>
-  <span className="module-count">
-{datos[pagina].length} registros
-  </span>
-</div>
-
-<section className="module-form-card">
-  <h2>
-{editando !== null ? 'Editar registro' : 'Registrar nuevo'}
-  </h2>
-
-  <form className="module-form" onSubmit={guardarRegistro}>
-{config.fields.map(campo => (
- <label key={campo.key}>
-{campo.label}
-<input
-  type={campo.type || 'text'}
-  placeholder={campo.placeholder || ''}
-  value={formulario[campo.key] ?? ''}
-  onChange={event =>
-cambiarCampo(campo.key, event.target.value)
-  }
-  min={campo.type === 'number' ? '1' : undefined}
-  required
+<GestionSeccion
+tipo="estudios"
+datos={estudios}
+setDatos={setEstudios}
 />
- </label>
-))}
 
-<div className="form-actions">
- <button type="submit" className="primary-button">
-{editando !== null ? 'Guardar cambios' : 'Registrar'}
- </button>
+<GestionSeccion
+tipo="sesiones"
+datos={sesiones}
+setDatos={setSesiones}
+/>
 
- {editando !== null && (
-<button
-  type="button"
-  className="secondary-button"
-  onClick={cancelarEdicion}
->
-  Cancelar
-</button>
- )}
+<GestionSeccion
+tipo="usuarios"
+datos={usuarios}
+setDatos={setUsuarios}
+/>
+
+<footer className="dashboard-footer">
+<span>🎙️ PodStudio</span>
+<span>Tu espacio para crear · 2026</span>
+</footer>
 </div>
-  </form>
-</section>
-
-<section className="module-table-card">
-  <h2>Registros</h2>
-
-  <div className="table-wrapper">
-<table className="module-table">
- <thead>
-<tr>
-  {config.columns.map(columna => (
-<th key={columna.key}>{columna.label}</th>
-  ))}
-  <th>Acciones</th>
-</tr>
- </thead>
-
- <tbody>
-{datos[pagina].map(item => (
-  <tr key={item.id}>
-{config.columns.map(columna => (
-  <td key={columna.key}>
-{item[columna.key]}
-  </td>
-))}
-
-<td>
-  <div className="table-actions">
-<button
- className="edit-button"
- onClick={() => editarRegistro(item)}
->
- Editar
-</button>
-
-<button
- className="delete-button"
- onClick={() => eliminarRegistro(item.id)}
->
- Eliminar
-</button>
-  </div>
-</td>
-  </tr>
-))}
-
-{datos[pagina].length === 0 && (
-  <tr>
-<td
-  colSpan={config.columns.length + 1}
-  className="empty-message"
->
-  No hay registros todavía.
-</td>
-  </tr>
-)}
- </tbody>
-</table>
-  </div>
-</section>
-  </section>
-)}
-
- </main>
+</main>
 </div>
-  )
+)
 }
 
 export default Dashboard
