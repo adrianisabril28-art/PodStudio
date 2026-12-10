@@ -1,192 +1,270 @@
 
 .estudios-page {
-  width: 100%;
-  min-height: 100vh;
-  padding: 30px;
-  color: #281744;
-  background: #f5f3fc;
-  font-family: Arial, sans-serif;
+width: 100%;
+min-height: 100vh;
+padding: 30px;
+color: #281744;
+background: #f5f3fc;
+font-family: Arial, sans-serif;
 }
 
 .estudios-header {
-  margin-bottom: 25px;
+margin-bottom: 25px;
 }
 
 .estudios-eyebrow {
-  color: #8545d5;
-  font-size: 13px;
-  font-weight: bold;
-  letter-spacing: 2px;
+color: #8545d5;
+font-size: 13px;
+font-weight: bold;
+letter-spacing: 2px;
 }
 
 .estudios-header h1 {
-  margin: 10px 0;
-  font-size: 30px;
+margin: 10px 0;
+font-size: 30px;
 }
 
 .estudios-header p {
-  color: #827a91;
+color: #827a91;
 }
 
 .estudios-form-card,
 .estudios-list-card {
-  background: white;
-  border-radius: 14px;
-  padding: 25px;
-  margin-bottom: 25px;
-  box-shadow: 0 4px 15px rgba(40, 20, 70, 0.06);
+background: white;
+border-radius: 14px;
+padding: 25px;
+margin-bottom: 25px;
+box-shadow: 0 4px 15px rgba(40, 20, 70, 0.06);
 }
 
 .estudios-form-card h2,
 .estudios-list-card h2 {
-  margin-top: 0;
-  font-size: 21px;
+margin-top: 0;
+font-size: 21px;
 }
 
 .estudios-form-card form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 20px;
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 20px;
 }
 
-.estudios-form-card label {
-  font-weight: bold;
-  font-size: 14px;
+.estudio-campo {
+display: flex;
+flex-direction: column;
+gap: 9px;
+font-weight: bold;
+font-size: 14px;
 }
 
 .estudios-form-card input {
-  width: 100%;
-  padding: 13px;
-  border: 1px solid #ded7eb;
-  border-radius: 8px;
-  outline: none;
-  font-size: 15px;
+width: 100%;
+padding: 13px;
+border: 1px solid #ded7eb;
+border-radius: 8px;
+outline: none;
+font-size: 15px;
+font-family: Arial, sans-serif;
 }
 
 .estudios-form-card input:focus {
-  border-color: #8545d5;
+border-color: #8545d5;
+}
+
+.estudios-form-card input[type="file"] {
+padding: 10px;
+background: #faf8ff;
+border: 1px dashed #b99bdf;
+cursor: pointer;
+}
+
+.imagen-preview-container {
+grid-column: 1 / -1;
+margin-top: 5px;
+}
+
+.imagen-preview-container p {
+color: #827a91;
+font-size: 13px;
+margin-bottom: 10px;
+}
+
+.imagen-estudio-preview {
+width: 180px;
+height: 120px;
+object-fit: cover;
+border-radius: 12px;
+border: 2px solid #eee5fa;
+display: block;
 }
 
 .estudios-form-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 10px;
-  margin-top: 10px;
+grid-column: 1 / -1;
+display: flex;
+gap: 10px;
+margin-top: 10px;
 }
 
 .guardar-estudio,
 .cancelar-estudio {
-  border: none;
-  padding: 13px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: bold;
+border: none;
+padding: 13px 20px;
+border-radius: 8px;
+cursor: pointer;
+font-weight: bold;
 }
 
 .guardar-estudio {
-  color: white;
-  background: #793bd0;
+color: white;
+background: #793bd0;
+}
+
+.guardar-estudio:hover {
+background: #642db5;
 }
 
 .cancelar-estudio {
-  color: #49315e;
-  background: #eee9f6;
+color: #49315e;
+background: #eee9f6;
 }
 
+/* LISTADO DE ESTUDIOS */
+
 .estudios-list-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 20px;
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 10px;
+margin-bottom: 20px;
 }
 
 .estudios-list-heading span {
-  color: #793bd0;
-  background: #f0e8fc;
-  padding: 8px 12px;
-  border-radius: 20px;
-  font-size: 13px;
+color: #793bd0;
+background: #f0e8fc;
+padding: 8px 12px;
+border-radius: 20px;
+font-size: 13px;
 }
 
-.estudios-table-wrapper {
-  width: 100%;
-  overflow-x: auto;
+/* TARJETAS DE ESTUDIOS */
+
+.estudios-cards {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+gap: 22px;
 }
 
-.estudios-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
+.estudio-card {
+background: white;
+border: 1px solid #eeeaf4;
+border-radius: 16px;
+overflow: hidden;
+box-shadow: 0 4px 15px rgba(40, 20, 70, 0.08);
+transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.estudios-table th,
-.estudios-table td {
-  padding: 16px 12px;
-  border-bottom: 1px solid #eeeaf4;
+.estudio-card:hover {
+transform: translateY(-4px);
+box-shadow: 0 8px 22px rgba(40, 20, 70, 0.12);
 }
 
-.estudios-table th {
-  color: #81778e;
-  font-size: 13px;
+.estudio-card-imagen {
+width: 100%;
+height: 190px;
+object-fit: cover;
+display: block;
+background: #eee9f6;
 }
 
-.estudios-table td {
-  font-size: 14px;
+.estudio-card-info {
+padding: 18px;
 }
+
+.estudio-card-info h3 {
+color: #281744;
+margin: 0 0 12px;
+font-size: 19px;
+}
+
+.estudio-card-info p {
+color: #827a91;
+font-size: 14px;
+margin: 10px 0;
+}
+
+/* ESTADOS */
 
 .estado-estudio {
-  display: inline-block;
-  padding: 7px 10px;
-  border-radius: 20px;
-  font-size: 12px;
+display: inline-block;
+padding: 7px 10px;
+border-radius: 20px;
+font-size: 12px;
+margin-top: 8px;
 }
 
 .estado-estudio.disponible {
-  color: #218456;
-  background: #ddf6e9;
+color: #218456;
+background: #ddf6e9;
 }
 
 .estado-estudio.ocupado {
-  color: #a96a12;
-  background: #fff0d6;
+color: #a96a12;
+background: #fff0d6;
 }
 
+/* BOTONES */
+
 .acciones-estudio {
-  display: flex;
-  gap: 8px;
+display: flex;
+gap: 8px;
+margin-top: 18px;
 }
 
 .acciones-estudio button {
-  border: none;
-  padding: 8px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  color: #7136c5;
-  background: #f0e8fc;
+border: none;
+padding: 9px 13px;
+border-radius: 6px;
+cursor: pointer;
+color: #7136c5;
+background: #f0e8fc;
+font-weight: bold;
 }
 
 .acciones-estudio button:last-child {
-  color: #c13d57;
-  background: #ffebef;
+color: #c13d57;
+background: #ffebef;
+}
+
+.acciones-estudio button:hover {
+opacity: 0.8;
 }
 
 .sin-estudios {
-  color: #827a91;
-  padding: 15px 0;
+color: #827a91;
+padding: 15px 0;
 }
 
+/* DISEÑO RESPONSIVE */
+
 @media (max-width: 650px) {
-  .estudios-page {
-    padding: 15px;
-  }
+.estudios-page {
+padding: 15px;
+}
 
-  .estudios-form-card form {
-    grid-template-columns: 1fr;
-  }
+.estudios-form-card form {
+grid-template-columns: 1fr;
+}
 
-  .estudios-form-actions {
-    grid-column: 1;
-    flex-wrap: wrap;
-  }
+.estudios-form-actions,
+.imagen-preview-container {
+grid-column: 1;
+}
+
+.estudios-form-actions {
+flex-wrap: wrap;
+}
+
+.estudios-list-heading {
+align-items: flex-start;
+}
 }

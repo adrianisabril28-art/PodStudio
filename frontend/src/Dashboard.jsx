@@ -614,13 +614,11 @@ onClick={() => scrollToSection('inicio', 'inicio')}
 <div className="ps-demo-banner">
 <AlertCircle size={17} />
 <span>
-Vista previa local activa (cuando enciendas tu servidor backend
-en el puerto 4000, todo se guardará directo en MySQL).
+
 </span>
 </div>
 )}
 
-{/* ========== SECCIÓN 1: INICIO ========== */}
 <section id="inicio" className="ps-section">
 <div className="ps-hero-banner">
 <div className="ps-hero-text">
