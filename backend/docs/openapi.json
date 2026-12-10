@@ -1,0 +1,461 @@
+
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PodStudio API",
+    "version": "1.0.0",
+    "description": "API REST para gestionar podcasts y sus episodios. Requiere autenticación mediante token Bearer de Supabase."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Servidor local de desarrollo"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Podcasts",
+      "description": "Operaciones CRUD de podcasts"
+    },
+    {
+      "name": "Episodios",
+      "description": "Operaciones CRUD de episodios asociados a podcasts"
+    },
+    {
+      "name": "Sistema",
+      "description": "Comprobación del estado de la API"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de acceso obtenido al iniciar sesión con Supabase."
+      }
+    },
+    "schemas": {
+      "PodcastInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Historias de tecnología"
+          },
+          "topic": {
+            "type": "string",
+            "example": "Tecnología"
+          },
+          "presenter": {
+            "type": "string",
+            "example": "Laura Gómez"
+          },
+          "description": {
+            "type": "string",
+            "example": "Un espacio para hablar de innovación."
+          }
+        }
+      },
+      "EpisodeInput": {
+        "type": "object",
+        "required": ["episode_number"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "El futuro de la inteligencia artificial"
+          },
+          "episode_number": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "example": 35
+          },
+          "publication_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2026-12-10"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "published"],
+            "default": "draft",
+            "example": "draft"
+          }
+        }
+      },
+      "SuccessResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Operación realizada correctamente"
+          },
+          "data": {
+            "nullable": true,
+            "description": "Datos devueltos por la operación."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string",
+            "example": "Error en la solicitud"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["Sistema"],
+        "summary": "Comprobar funcionamiento de la API",
+        "responses": {
+          "200": {
+            "description": "API funcionando"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": ["Sistema"],
+        "summary": "Consultar estado del servidor",
+        "responses": {
+          "200": {
+            "description": "Servidor activo"
+          }
+        }
+      }
+    },
+    "/api/private": {
+      "get": {
+        "tags": ["Sistema"],
+        "summary": "Probar acceso a una ruta protegida",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Acceso autorizado"
+          },
+          "401": {
+            "description": "Token ausente o inválido"
+          },
+          "403": {
+            "description": "Perfil de usuario no encontrado"
+          }
+        }
+      }
+    },
+    "/api/podcasts": {
+      "get": {
+        "tags": ["Podcasts"],
+        "summary": "Obtener los podcasts del usuario autenticado",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Lista de podcasts"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "500": {
+            "description": "Error al obtener podcasts"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Podcasts"],
+        "summary": "Crear un podcast",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PodcastInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Podcast creado"
+          },
+          "400": {
+            "description": "Nombre obligatorio"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "500": {
+            "description": "Error al crear podcast"
+          }
+        }
+      }
+    },
+    "/api/podcasts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Identificador del podcast"
+        }
+      ],
+      "get": {
+        "tags": ["Podcasts"],
+        "summary": "Obtener un podcast por ID",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Podcast encontrado"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Podcast no encontrado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      },
+      "put": {
+        "tags": ["Podcasts"],
+        "summary": "Actualizar un podcast",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PodcastInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Podcast actualizado"
+          },
+          "400": {
+            "description": "No hay campos para actualizar o nombre vacío"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Podcast no encontrado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Podcasts"],
+        "summary": "Eliminar un podcast",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Podcast eliminado"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Podcast no encontrado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      }
+    },
+    "/api/episodes/podcast/{podcastId}": {
+      "parameters": [
+        {
+          "name": "podcastId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Identificador del podcast"
+        }
+      ],
+      "get": {
+        "tags": ["Episodios"],
+        "summary": "Obtener episodios de un podcast",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Lista de episodios"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Podcast no encontrado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Episodios"],
+        "summary": "Crear un episodio en un podcast",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Episodio creado"
+          },
+          "400": {
+            "description": "Datos inválidos o requisitos de publicación incumplidos"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Podcast no encontrado"
+          },
+          "409": {
+            "description": "Número de episodio duplicado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      }
+    },
+    "/api/episodes/podcast/{podcastId}/{id}": {
+      "parameters": [
+        {
+          "name": "podcastId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Identificador del episodio"
+        }
+      ],
+      "get": {
+        "tags": ["Episodios"],
+        "summary": "Obtener un episodio específico",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Episodio encontrado"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Episodio no encontrado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      },
+      "put": {
+        "tags": ["Episodios"],
+        "summary": "Actualizar un episodio",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Episodio actualizado"
+          },
+          "400": {
+            "description": "Datos inválidos o requisitos de publicación incumplidos"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Episodio no encontrado"
+          },
+          "409": {
+            "description": "Número de episodio duplicado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Episodios"],
+        "summary": "Eliminar un episodio",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Episodio eliminado"
+          },
+          "401": {
+            "description": "No autorizado"
+          },
+          "404": {
+            "description": "Episodio no encontrado"
+          },
+          "500": {
+            "description": "Error interno"
+          }
+        }
+      }
+    }
+  }
+}
+

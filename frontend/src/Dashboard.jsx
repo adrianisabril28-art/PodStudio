@@ -1,1307 +1,1091 @@
-import { useEffect, useMemo, useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import {
-AlertCircle,
-ArrowLeft,
-ArrowRight,
-Bell,
-Building2,
-Calendar,
-CalendarCheck2,
-CalendarClock,
-ChevronLeft,
-ChevronRight,
-ChevronsRight,
-Home,
-LogOut,
-Mic,
-Music,
-Pencil,
-Plus,
-Save,
-Search,
-Trash2,
-UploadCloud,
+  Home,
+  Mic,
+  Headphones,
+  LogOut,
+  Plus,
+  Pencil,
+  Trash2,
+  Save,
+  ArrowLeft,
+  BookOpen,
+  FileAudio,
+  RefreshCw,
 } from 'lucide-react'
 import './Dashboard.css'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
-const DEFAULT_IMG = '/image/podstudio-banner.png.png'
+const API_URL =
+  import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
-const DEMO_ESTUDIOS = [
-{
-id: 1,
-nombre: 'Estudio Central',
-ubicacion: 'Bogotá, Colombia',
-tarifa_hora: 50000,
-estado: 'Activo',
-imagen_url: DEFAULT_IMG,
-},
-{
-id: 2,
-nombre: 'Estudio Pro',
-ubicacion: 'Medellín, Colombia',
-tarifa_hora: 60000,
-estado: 'Activo',
-imagen_url: DEFAULT_IMG,
-},
-{
-id: 3,
-nombre: 'Estudio Creativo',
-ubicacion: 'Cali, Colombia',
-tarifa_hora: 45000,
-estado: 'Inactivo',
-imagen_url: DEFAULT_IMG,
-},
-]
-
-const DEMO_SESIONES = [
-{
-id: 1,
-estudio_id: 1,
-estudio_nombre: 'Estudio Central',
-artista: 'Laura Gómez',
-fecha: '2026-12-05',
-hora_inicio: '16:00:00',
-hora_fin: '17:00:00',
-estado: 'Confirmada',
-},
-{
-id: 2,
-estudio_id: 2,
-estudio_nombre: 'Estudio Pro',
-artista: 'Carlos Ruiz',
-fecha: '2026-12-05',
-hora_inicio: '18:00:00',
-hora_fin: '19:00:00',
-estado: 'Pendiente',
-},
-{
-id: 3,
-estudio_id: 3,
-estudio_nombre: 'Estudio Creativo',
-artista: 'Andrea Torres',
-fecha: '2026-12-06',
-hora_inicio: '15:00:00',
-hora_fin: '16:00:00',
-estado: 'Cancelada',
-},
-]
-
-const ITEMS_PER_PAGE = 5
-
-function formatMoney(value) {
-const num = Number(value || 0)
-return '$' + num.toLocaleString('es-CO')
+const EMPTY_PODCAST = {
+  name: '',
+  topic: '',
+  presenter: '',
+  description: '',
 }
 
-function formatDate(dateStr) {
-if (!dateStr) return ''
-const clean = String(dateStr).slice(0, 10)
-const [y, m, d] = clean.split('-')
-if (!y || !m || !d) return clean
-return `${d}/${m}/${y}`
-}
-
-function formatTime12h(timeStr) {
-if (!timeStr) return ''
-const [hRaw, mRaw] = String(timeStr).split(':')
-const hour = Number(hRaw)
-const minutes = mRaw || '00'
-if (Number.isNaN(hour)) return timeStr
-const suffix = hour >= 12 ? 'PM' : 'AM'
-const h12 = hour % 12 || 12
-return `${h12}:${minutes} ${suffix}`
-}
-
-function timeToInput(timeStr) {
-if (!timeStr) return ''
-return String(timeStr).slice(0, 5)
+const EMPTY_EPISODE = {
+  title: '',
+  episode_number: '',
+  duration_minutes: '',
+  publication_date: '',
+  status: 'draft',
 }
 
 export default function Dashboard({ session, onLogout }) {
-const [activeNav, setActiveNav] = useState('inicio')
-const [searchTerm, setSearchTerm] = useState('')
-const [backendOffline, setBackendOffline] = useState(false)
-
-const [estudios, setEstudios] = useState([])
-const [sesiones, setSesiones] = useState([])
-const [loadingData, setLoadingData] = useState(true)
-
-// Paginación
-const [estudiosPage, setEstudiosPage] = useState(1)
-const [sesionesPage, setSesionesPage] = useState(1)
-
-// Formulario Estudio
-const [editingEstudioId, setEditingEstudioId] = useState(null)
-const [estudioForm, setEstudioForm] = useState({
-nombre: '',
-ubicacion: '',
-tarifa_hora: '',
-estado: 'Activo',
-imagen_url: DEFAULT_IMG,
-})
-const [estudioError, setEstudioError] = useState('')
-const [savingEstudio, setSavingEstudio] = useState(false)
-
-// Formulario Sesión
-const [editingSesionId, setEditingSesionId] = useState(null)
-const [sesionForm, setSesionForm] = useState({
-artista: '',
-estudio_id: '',
-fecha: '',
-hora_inicio: '',
-hora_fin: '',
-estado: 'Pendiente',
-})
-const [sesionError, setSesionError] = useState('')
-const [savingSesion, setSavingSesion] = useState(false)
-
-const userEmail = session?.user?.email || 'Zaida@podstudio.com'
-const rawName =
-session?.user?.user_metadata?.full_name || userEmail.split('@')[0]
-const displayName =
-rawName.charAt(0).toUpperCase() + rawName.slice(1).toLowerCase()
-const userInitial = displayName.charAt(0).toUpperCase()
-
-async function apiFetch(endpoint, options = {}) {
-const token = session?.access_token
-const response = await fetch(`${API_URL}${endpoint}`, {
-...options,
-headers: {
-'Content-Type': 'application/json',
-...(token ? { Authorization: `Bearer ${token}` } : {}),
-...(options.headers || {}),
-},
-})
-
-const data = await response.json().catch(() => ({}))
-if (!response.ok) {
-throw new Error(data.message || data.error || 'Error en el servidor')
-}
-return data
-}
-
-async function cargarDatos() {
-setLoadingData(true)
-try {
-const [estData, sesData] = await Promise.all([
-apiFetch('/estudios'),
-apiFetch('/sesiones'),
-])
-setEstudios(Array.isArray(estData) ? estData : estData.data || [])
-setSesiones(Array.isArray(sesData) ? sesData : sesData.data || [])
-setBackendOffline(false)
-} catch {
-setEstudios(DEMO_ESTUDIOS)
-setSesiones(DEMO_SESIONES)
-setBackendOffline(true)
-} finally {
-setLoadingData(false)
-}
-}
-
-useEffect(() => {
-cargarDatos()
-}, [])
-
-function scrollToSection(id, navKey) {
-if (navKey) setActiveNav(navKey)
-const el = document.getElementById(id)
-if (el) {
-el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-}
-
-// Filtros de búsqueda
-const estudiosFiltrados = useMemo(() => {
-const q = searchTerm.trim().toLowerCase()
-if (!q) return estudios
-return estudios.filter(
-(e) =>
-e.nombre.toLowerCase().includes(q) ||
-e.ubicacion.toLowerCase().includes(q) ||
-e.estado.toLowerCase().includes(q)
-)
-}, [estudios, searchTerm])
-
-const sesionesFiltradas = useMemo(() => {
-const q = searchTerm.trim().toLowerCase()
-if (!q) return sesiones
-return sesiones.filter((s) => {
-const estudioNom =
-s.estudio_nombre ||
-estudios.find((e) => e.id === Number(s.estudio_id))?.nombre ||
-''
-return (
-s.artista.toLowerCase().includes(q) ||
-estudioNom.toLowerCase().includes(q) ||
-s.estado.toLowerCase().includes(q)
-)
-})
-}, [sesiones, estudios, searchTerm])
-
-// Paginación Estudios
-const totalEstudiosPages = Math.max(
-1,
-Math.ceil(estudiosFiltrados.length / ITEMS_PER_PAGE)
-)
-const estudiosPaginados = estudiosFiltrados.slice(
-(estudiosPage - 1) * ITEMS_PER_PAGE,
-estudiosPage * ITEMS_PER_PAGE
-)
-
-// Paginación Sesiones
-const totalSesionesPages = Math.max(
-1,
-Math.ceil(sesionesFiltradas.length / ITEMS_PER_PAGE)
-)
-const sesionesPaginadas = sesionesFiltradas.slice(
-(sesionesPage - 1) * ITEMS_PER_PAGE,
-sesionesPage * ITEMS_PER_PAGE
-)
-
-// Estadísticas KPI
-const sesionesActivasCount = sesiones.filter(
-(s) => s.estado !== 'Cancelada'
-).length
-const proximasSesiones = sesiones
-.filter((s) => s.estado !== 'Cancelada')
-.slice(0, 3)
-
-// ========== CRUD ESTUDIOS ==========
-function handleImageUpload(e) {
-const file = e.target.files?.[0]
-if (!file) return
-const reader = new FileReader()
-reader.onload = () => {
-setEstudioForm((prev) => ({ ...prev, imagen_url: reader.result }))
-}
-reader.readAsDataURL(file)
-}
-
-function iniciarNuevoEstudio() {
-setEditingEstudioId(null)
-setEstudioError('')
-setEstudioForm({
-nombre: '',
-ubicacion: '',
-tarifa_hora: '',
-estado: 'Activo',
-imagen_url: DEFAULT_IMG,
-})
-scrollToSection('registrar-estudio', 'estudios')
-}
-
-function editarEstudio(est) {
-setEditingEstudioId(est.id)
-setEstudioError('')
-setEstudioForm({
-nombre: est.nombre,
-ubicacion: est.ubicacion,
-tarifa_hora: String(est.tarifa_hora),
-estado: est.estado,
-imagen_url: est.imagen_url || DEFAULT_IMG,
-})
-scrollToSection('registrar-estudio', 'estudios')
-}
-
-async function guardarEstudio(e) {
-e.preventDefault()
-setEstudioError('')
-
-if (Number(estudioForm.tarifa_hora) <= 0) {
-setEstudioError('La tarifa por hora debe ser mayor a 0.')
-return
-}
-
-const payload = {
-nombre: estudioForm.nombre.trim(),
-ubicacion: estudioForm.ubicacion.trim(),
-tarifa_hora: Number(estudioForm.tarifa_hora),
-estado: estudioForm.estado,
-imagen_url: estudioForm.imagen_url || DEFAULT_IMG,
-}
-
-if (backendOffline) {
-if (editingEstudioId) {
-setEstudios((prev) =>
-prev.map((item) =>
-item.id === editingEstudioId ? { ...item, ...payload } : item
-)
-)
-} else {
-setEstudios((prev) => [...prev, { id: Date.now(), ...payload }])
-}
-iniciarNuevoEstudio()
-scrollToSection('estudios', 'estudios')
-return
-}
-
-setSavingEstudio(true)
-try {
-if (editingEstudioId) {
-await apiFetch(`/estudios/${editingEstudioId}`, {
-method: 'PUT',
-body: JSON.stringify(payload),
-})
-} else {
-await apiFetch('/estudios', {
-method: 'POST',
-body: JSON.stringify(payload),
-})
-}
-await cargarDatos()
-iniciarNuevoEstudio()
-scrollToSection('estudios', 'estudios')
-} catch (err) {
-setEstudioError(err.message)
-} finally {
-setSavingEstudio(false)
-}
-}
-
-async function eliminarEstudio(id) {
-if (!window.confirm('¿Seguro que deseas eliminar este estudio?')) return
-
-if (backendOffline) {
-const tieneSesiones = sesiones.some((s) => Number(s.estudio_id) === id)
-if (tieneSesiones) {
-alert('No puedes eliminar un estudio que tiene sesiones asociadas.')
-return
-}
-setEstudios((prev) => prev.filter((item) => item.id !== id))
-return
-}
-
-try {
-await apiFetch(`/estudios/${id}`, { method: 'DELETE' })
-await cargarDatos()
-} catch (err) {
-alert(err.message)
-}
-}
-
-// ========== CRUD SESIONES ==========
-function iniciarNuevaSesion() {
-setEditingSesionId(null)
-setSesionError('')
-setSesionForm({
-artista: '',
-estudio_id: estudios[0]?.id ? String(estudios[0].id) : '',
-fecha: '',
-hora_inicio: '',
-hora_fin: '',
-estado: 'Pendiente',
-})
-scrollToSection('registrar-sesion', 'sesiones')
-}
-
-function editarSesion(ses) {
-setEditingSesionId(ses.id)
-setSesionError('')
-setSesionForm({
-artista: ses.artista,
-estudio_id: String(ses.estudio_id),
-fecha: String(ses.fecha).slice(0, 10),
-hora_inicio: timeToInput(ses.hora_inicio),
-hora_fin: timeToInput(ses.hora_fin),
-estado: ses.estado,
-})
-scrollToSection('registrar-sesion', 'sesiones')
-}
-
-async function guardarSesion(e) {
-e.preventDefault()
-setSesionError('')
-
-if (!sesionForm.estudio_id) {
-setSesionError('Debes seleccionar un estudio.')
-return
-}
-
-if (sesionForm.hora_fin <= sesionForm.hora_inicio) {
-setSesionError(
-'La hora de finalización debe ser posterior a la hora de inicio.'
-)
-return
-}
-
-const payload = {
-artista: sesionForm.artista.trim(),
-estudio_id: Number(sesionForm.estudio_id),
-fecha: sesionForm.fecha,
-hora_inicio: sesionForm.hora_inicio,
-hora_fin: sesionForm.hora_fin,
-estado: sesionForm.estado,
-}
-
-if (backendOffline) {
-// Validar cruce en modo demo
-if (payload.estado !== 'Cancelada') {
-const conflicto = sesiones.some((s) => {
-if (editingSesionId && s.id === editingSesionId) return false
-if (s.estado === 'Cancelada') return false
-if (
-Number(s.estudio_id) !== payload.estudio_id ||
-String(s.fecha).slice(0, 10) !== payload.fecha
-) {
-return false
-}
-const iniA = payload.hora_inicio
-const finA = payload.hora_fin
-const iniB = timeToInput(s.hora_inicio)
-const finB = timeToInput(s.hora_fin)
-return iniA < finB && finA > iniB
-})
-if (conflicto) {
-setSesionError(
-'Ya existe una sesión activa en ese estudio y horario.'
-)
-return
-}
-}
-
-const estNombre =
-estudios.find((est) => est.id === payload.estudio_id)?.nombre || ''
-
-if (editingSesionId) {
-setSesiones((prev) =>
-prev.map((item) =>
-item.id === editingSesionId
-? { ...item, ...payload, estudio_nombre: estNombre }
-: item
-)
-)
-} else {
-setSesiones((prev) => [
-...prev,
-{ id: Date.now(), ...payload, estudio_nombre: estNombre },
-])
-}
-iniciarNuevaSesion()
-scrollToSection('sesiones', 'sesiones')
-return
-}
-
-setSavingSesion(true)
-try {
-if (editingSesionId) {
-await apiFetch(`/sesiones/${editingSesionId}`, {
-method: 'PUT',
-body: JSON.stringify(payload),
-})
-} else {
-await apiFetch('/sesiones', {
-method: 'POST',
-body: JSON.stringify(payload),
-})
-}
-await cargarDatos()
-iniciarNuevaSesion()
-scrollToSection('sesiones', 'sesiones')
-} catch (err) {
-setSesionError(err.message)
-} finally {
-setSavingSesion(false)
-}
-}
-
-async function eliminarSesion(id) {
-if (!window.confirm('¿Seguro que deseas eliminar esta sesión?')) return
-
-if (backendOffline) {
-setSesiones((prev) => prev.filter((item) => item.id !== id))
-return
-}
-
-try {
-await apiFetch(`/sesiones/${id}`, { method: 'DELETE' })
-await cargarDatos()
-} catch (err) {
-alert(err.message)
-}
-}
-
-return (
-<div className="ps-layout">
-{/* SIDEBAR FIJO IZQUIERDO */}
-<aside className="ps-sidebar">
-<div
-className="ps-brand"
-onClick={() => scrollToSection('inicio', 'inicio')}
->
-<div className="ps-brand-icon">
-<Mic size={22} />
-</div>
-<span>PodStudio</span>
-</div>
-
-<nav className="ps-nav">
-<button
-type="button"
-className={`ps-nav-item ${activeNav === 'inicio' ? 'active' : ''}`}
-onClick={() => scrollToSection('inicio', 'inicio')}
->
-<Home size={18} />
-<span>Inicio</span>
-</button>
-
-<button
-type="button"
-className={`ps-nav-item ${activeNav === 'estudios' ? 'active' : ''}`}
-onClick={() => scrollToSection('estudios', 'estudios')}
->
-<Building2 size={18} />
-<span>Estudios</span>
-</button>
-
-<button
-type="button"
-className={`ps-nav-item ${activeNav === 'sesiones' ? 'active' : ''}`}
-onClick={() => scrollToSection('sesiones', 'sesiones')}
->
-<Calendar size={18} />
-<span>Sesiones</span>
-</button>
-</nav>
-
-<div className="ps-sidebar-footer">
-<button type="button" className="ps-nav-item logout" onClick={onLogout}>
-<LogOut size={18} />
-<span>Cerrar Sesión</span>
-</button>
-</div>
-</aside>
-
-{/* CONTENIDO VERTICAL PRINCIPAL */}
-<div className="ps-main">
-{/* TOPBAR */}
-<header className="ps-topbar">
-<div className="ps-search-box">
-<Search size={17} className="ps-search-icon" />
-<input
-type="text"
-placeholder="Buscar estudios o sesiones..."
-value={searchTerm}
-onChange={(e) => {
-setSearchTerm(e.target.value)
-setEstudiosPage(1)
-setSesionesPage(1)
-}}
-/>
-</div>
-
-<div className="ps-topbar-right">
-<button
-type="button"
-className="ps-bell-btn"
-title="Notificaciones"
-onClick={() => scrollToSection('inicio', 'inicio')}
->
-<Bell size={19} />
-{sesionesActivasCount > 0 && <span className="ps-bell-dot" />}
-</button>
-
-<div className="ps-user-pill">
-<div className="ps-avatar">{userInitial}</div>
-<span>Hola, {displayName}</span>
-</div>
-</div>
-</header>
-
-<main className="ps-content">
-{backendOffline && (
-<div className="ps-demo-banner">
-<AlertCircle size={17} />
-<span>
-
-</span>
-</div>
-)}
-
-<section id="inicio" className="ps-section">
-<div className="ps-hero-banner">
-<div className="ps-hero-text">
-<h1>¡Bienvenida, {displayName}!</h1>
-<p>
-Gestiona tus estudios y sesiones de forma fácil y segura.
-</p>
-<button
-type="button"
-className="ps-btn-primary"
-onClick={() => scrollToSection('estudios', 'estudios')}
->
-<span>Explorar Estudios</span>
-<ArrowRight size={17} />
-</button>
-</div>
-<div className="ps-hero-visual">
-<img src={DEFAULT_IMG} alt="Estudio PodStudio" />
-</div>
-</div>
-
-{/* 3 TARJETAS KPI */}
-<div className="ps-kpi-grid">
-<article className="ps-kpi-card">
-<div className="ps-kpi-icon purple">
-<Building2 size={22} />
-</div>
-<div>
-<span className="ps-kpi-label">Total Estudios</span>
-<strong className="ps-kpi-value">{estudios.length}</strong>
-</div>
-</article>
-
-<article className="ps-kpi-card">
-<div className="ps-kpi-icon indigo">
-<CalendarClock size={22} />
-</div>
-<div>
-<span className="ps-kpi-label">Sesiones Activas</span>
-<strong className="ps-kpi-value">
-{sesionesActivasCount}
-</strong>
-</div>
-</article>
-
-<article className="ps-kpi-card">
-<div className="ps-kpi-icon green">
-<CalendarCheck2 size={22} />
-</div>
-<div>
-<span className="ps-kpi-label">Total Sesiones</span>
-<strong className="ps-kpi-value">{sesiones.length}</strong>
-</div>
-</article>
-</div>
-
-{/* PRÓXIMAS SESIONES + TARJETA DARK */}
-<div className="ps-home-split">
-<div className="ps-card">
-<div className="ps-card-header">
-<h3>Próximas Sesiones</h3>
-<button
-type="button"
-className="ps-link-btn"
-onClick={() => scrollToSection('sesiones', 'sesiones')}
->
-Ver todas <ArrowRight size={15} />
-</button>
-</div>
-
-{proximasSesiones.length === 0 ? (
-<p className="ps-empty-text">
-No hay sesiones próximas programadas.
-</p>
-) : (
-<div className="ps-upcoming-list">
-{proximasSesiones.map((ses) => {
-const estNom =
-ses.estudio_nombre ||
-estudios.find((e) => e.id === Number(ses.estudio_id))
-?.nombre ||
-'Estudio'
-return (
-<div className="ps-upcoming-item" key={ses.id}>
-<div className="ps-upcoming-left">
-<div
-className={`ps-music-badge ${ses.estado.toLowerCase()}`}
->
-<Music size={16} />
-</div>
-<div>
-<strong>{ses.artista}</strong>
-<small>{estNom}</small>
-</div>
-</div>
-
-<div className="ps-upcoming-time">
-<span>{formatDate(ses.fecha)}</span>
-<small>{formatTime12h(ses.hora_inicio)}</small>
-</div>
-
-<span
-className={`ps-status-badge ${ses.estado.toLowerCase()}`}
->
-{ses.estado}
-</span>
-</div>
-)
-})}
-</div>
-)}
-</div>
-
-<div className="ps-promo-card">
-<div>
-<h3>PodStudio</h3>
-<p>
-Tu espacio de <strong>creación musical</strong>
-</p>
-</div>
-<div className="ps-eq-bars" aria-hidden="true">
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-<span />
-</div>
-</div>
-</div>
-</section>
-
-{/* ========== SECCIÓN 2: GESTIÓN DE ESTUDIOS ========== */}
-<section id="estudios" className="ps-section">
-<div className="ps-section-top">
-<h2>Gestión de Estudios</h2>
-<button
-type="button"
-className="ps-btn-primary"
-onClick={iniciarNuevoEstudio}
->
-<Plus size={17} />
-<span>Nuevo Estudio</span>
-</button>
-</div>
-
-<div className="ps-card ps-table-card">
-<div className="ps-table-wrap">
-<table className="ps-table">
-<thead>
-<tr>
-<th>Imagen</th>
-<th>Nombre</th>
-<th>Ubicación</th>
-<th>Tarifa/Hora</th>
-<th>Estado</th>
-<th>Acciones</th>
-</tr>
-</thead>
-<tbody>
-{loadingData ? (
-<tr>
-<td colSpan={6} className="ps-table-empty">
-Cargando estudios...
-</td>
-</tr>
-) : estudiosPaginados.length === 0 ? (
-<tr>
-<td colSpan={6} className="ps-table-empty">
-No se encontraron estudios.
-</td>
-</tr>
-) : (
-estudiosPaginados.map((est) => (
-<tr key={est.id}>
-<td>
-<img
-src={est.imagen_url || DEFAULT_IMG}
-alt={est.nombre}
-className="ps-thumb"
-onError={(e) => {
-e.currentTarget.src = DEFAULT_IMG
-}}
-/>
-</td>
-<td className="ps-bold-cell">{est.nombre}</td>
-<td>{est.ubicacion}</td>
-<td>{formatMoney(est.tarifa_hora)}</td>
-<td>
-<span
-className={`ps-status-badge ${est.estado.toLowerCase()}`}
->
-{est.estado}
-</span>
-</td>
-<td>
-<div className="ps-actions">
-<button
-type="button"
-className="ps-icon-btn edit"
-title="Editar estudio"
-onClick={() => editarEstudio(est)}
->
-<Pencil size={15} />
-</button>
-<button
-type="button"
-className="ps-icon-btn delete"
-title="Eliminar estudio"
-onClick={() => eliminarEstudio(est.id)}
->
-<Trash2 size={15} />
-</button>
-</div>
-</td>
-</tr>
-))
-)}
-</tbody>
-</table>
-</div>
-
-<div className="ps-table-footer">
-<span>
-Mostrando {estudiosPaginados.length} de{' '}
-{estudiosFiltrados.length} estudios
-</span>
-<div className="ps-pagination">
-<button
-type="button"
-disabled={estudiosPage === 1}
-onClick={() => setEstudiosPage((p) => Math.max(1, p - 1))}
->
-<ChevronLeft size={15} />
-</button>
-<button type="button" className="current">
-{estudiosPage}
-</button>
-<button
-type="button"
-disabled={estudiosPage >= totalEstudiosPages}
-onClick={() =>
-setEstudiosPage((p) =>
-Math.min(totalEstudiosPages, p + 1)
-)
-}
->
-<ChevronRight size={15} />
-</button>
-<button
-type="button"
-disabled={estudiosPage >= totalEstudiosPages}
-onClick={() => setEstudiosPage(totalEstudiosPages)}
->
-<ChevronsRight size={15} />
-</button>
-</div>
-</div>
-</div>
-</section>
-
-{/* ========== SECCIÓN 2B: REGISTRAR / EDITAR ESTUDIO ========== */}
-<section id="registrar-estudio" className="ps-section">
-<div className="ps-card ps-form-card">
-<div className="ps-form-header">
-<button
-type="button"
-className="ps-back-btn"
-onClick={() => scrollToSection('estudios', 'estudios')}
->
-<ArrowLeft size={16} />
-<span>Volver</span>
-</button>
-<h2>
-{editingEstudioId ? 'Editar Estudio' : 'Registrar Estudio'}
-</h2>
-</div>
-
-{estudioError && (
-<div className="ps-form-error">{estudioError}</div>
-)}
-
-<form onSubmit={guardarEstudio} className="ps-estudio-form-grid">
-<div className="ps-form-col">
-<label className="ps-field">
-<span>Nombre del estudio *</span>
-<input
-type="text"
-placeholder="Ej: Estudio Central"
-value={estudioForm.nombre}
-onChange={(e) =>
-setEstudioForm({
-...estudioForm,
-nombre: e.target.value,
-})
-}
-required
-/>
-</label>
-
-<label className="ps-field">
-<span>Ubicación *</span>
-<input
-type="text"
-placeholder="Ej: Bogotá, Colombia"
-value={estudioForm.ubicacion}
-onChange={(e) =>
-setEstudioForm({
-...estudioForm,
-ubicacion: e.target.value,
-})
-}
-required
-/>
-</label>
-
-<label className="ps-field">
-<span>Tarifa por hora *</span>
-<input
-type="number"
-min="1"
-placeholder="Ej: 50000"
-value={estudioForm.tarifa_hora}
-onChange={(e) =>
-setEstudioForm({
-...estudioForm,
-tarifa_hora: e.target.value,
-})
-}
-required
-/>
-</label>
-
-<label className="ps-field">
-<span>Estado</span>
-<select
-value={estudioForm.estado}
-onChange={(e) =>
-setEstudioForm({
-...estudioForm,
-estado: e.target.value,
-})
-}
->
-<option value="Activo">Activo</option>
-<option value="Inactivo">Inactivo</option>
-</select>
-</label>
-</div>
-
-<div className="ps-form-col ps-upload-col">
-<div className="ps-upload-row">
-<label className="ps-upload-box">
-<UploadCloud size={38} className="ps-upload-icon" />
-<strong>Sube una imagen</strong>
-<span>Haz clic aquí para elegir un archivo</span>
-<input
-type="file"
-accept="image/*"
-onChange={handleImageUpload}
-hidden
-/>
-</label>
-
-<div className="ps-preview-box">
-<img
-src={estudioForm.imagen_url || DEFAULT_IMG}
-alt="Vista previa estudio"
-onError={(e) => {
-e.currentTarget.src = DEFAULT_IMG
-}}
-/>
-</div>
-</div>
-
-<div className="ps-form-submit-row">
-<button
-type="submit"
-className="ps-btn-primary full"
-disabled={savingEstudio}
->
-<Save size={17} />
-<span>
-{savingEstudio
-? 'Guardando...'
-: editingEstudioId
-? 'Actualizar Estudio'
-: 'Guardar Estudio'}
-</span>
-</button>
-
-{editingEstudioId && (
-<button
-type="button"
-className="ps-btn-secondary"
-onClick={iniciarNuevoEstudio}
->
-Cancelar
-</button>
-)}
-</div>
-</div>
-</form>
-</div>
-</section>
-
-{/* ========== SECCIÓN 3: GESTIÓN DE SESIONES ========== */}
-<section id="sesiones" className="ps-section">
-<div className="ps-section-top">
-<h2>Gestión de Sesiones</h2>
-<button
-type="button"
-className="ps-btn-primary"
-onClick={iniciarNuevaSesion}
->
-<Plus size={17} />
-<span>Nueva Sesión</span>
-</button>
-</div>
-
-<div className="ps-card ps-table-card">
-<div className="ps-table-wrap">
-<table className="ps-table">
-<thead>
-<tr>
-<th>Artista</th>
-<th>Estudio</th>
-<th>Fecha</th>
-<th>Hora Inicio</th>
-<th>Hora Fin</th>
-<th>Estado</th>
-<th>Acciones</th>
-</tr>
-</thead>
-<tbody>
-{loadingData ? (
-<tr>
-<td colSpan={7} className="ps-table-empty">
-Cargando sesiones...
-</td>
-</tr>
-) : sesionesPaginadas.length === 0 ? (
-<tr>
-<td colSpan={7} className="ps-table-empty">
-No se encontraron sesiones.
-</td>
-</tr>
-) : (
-sesionesPaginadas.map((ses) => {
-const estudioNom =
-ses.estudio_nombre ||
-estudios.find((e) => e.id === Number(ses.estudio_id))
-?.nombre ||
-'Estudio'
-return (
-<tr key={ses.id}>
-<td className="ps-bold-cell">{ses.artista}</td>
-<td>{estudioNom}</td>
-<td>{formatDate(ses.fecha)}</td>
-<td>{formatTime12h(ses.hora_inicio)}</td>
-<td>{formatTime12h(ses.hora_fin)}</td>
-<td>
-<span
-className={`ps-status-badge ${ses.estado.toLowerCase()}`}
->
-{ses.estado}
-</span>
-</td>
-<td>
-<div className="ps-actions">
-<button
-type="button"
-className="ps-icon-btn edit"
-title="Editar sesión"
-onClick={() => editarSesion(ses)}
->
-<Pencil size={15} />
-</button>
-<button
-type="button"
-className="ps-icon-btn delete"
-title="Eliminar sesión"
-onClick={() => eliminarSesion(ses.id)}
->
-<Trash2 size={15} />
-</button>
-</div>
-</td>
-</tr>
-)
-})
-)}
-</tbody>
-</table>
-</div>
-
-<div className="ps-table-footer">
-<span>
-Mostrando {sesionesPaginadas.length} de{' '}
-{sesionesFiltradas.length} sesiones
-</span>
-<div className="ps-pagination">
-<button
-type="button"
-disabled={sesionesPage === 1}
-onClick={() => setSesionesPage((p) => Math.max(1, p - 1))}
->
-<ChevronLeft size={15} />
-</button>
-<button type="button" className="current">
-{sesionesPage}
-</button>
-<button
-type="button"
-disabled={sesionesPage >= totalSesionesPages}
-onClick={() =>
-setSesionesPage((p) =>
-Math.min(totalSesionesPages, p + 1)
-)
-}
->
-<ChevronRight size={15} />
-</button>
-<button
-type="button"
-disabled={sesionesPage >= totalSesionesPages}
-onClick={() => setSesionesPage(totalSesionesPages)}
->
-<ChevronsRight size={15} />
-</button>
-</div>
-</div>
-</div>
-</section>
-
-<section id="registrar-sesion" className="ps-section">
-<div className="ps-card ps-form-card">
-<div className="ps-form-header">
-<button
-type="button"
-className="ps-back-btn"
-onClick={() => scrollToSection('sesiones', 'sesiones')}
->
-<ArrowLeft size={16} />
-<span>Volver</span>
-</button>
-<h2>
-{editingSesionId ? 'Editar Sesión' : 'Registrar Sesión'}
-</h2>
-</div>
-
-{sesionError && (
-<div className="ps-form-error">{sesionError}</div>
-)}
-
-<form onSubmit={guardarSesion} className="ps-sesion-form-grid">
-<label className="ps-field">
-<span>Artista *</span>
-<input
-type="text"
-placeholder="Ej: Laura Gómez"
-value={sesionForm.artista}
-onChange={(e) =>
-setSesionForm({ ...sesionForm, artista: e.target.value })
-}
-required
-/>
-</label>
-
-<label className="ps-field">
-<span>Estudio *</span>
-<select
-value={sesionForm.estudio_id}
-onChange={(e) =>
-setSesionForm({
-...sesionForm,
-estudio_id: e.target.value,
-})
-}
-required
->
-<option value="">Selecciona un estudio...</option>
-{estudios.map((est) => (
-<option key={est.id} value={est.id}>
-{est.nombre} ({est.estado})
-</option>
-))}
-</select>
-</label>
-
-<label className="ps-field">
-<span>Fecha *</span>
-<input
-type="date"
-value={sesionForm.fecha}
-onChange={(e) =>
-setSesionForm({ ...sesionForm, fecha: e.target.value })
-}
-required
-/>
-</label>
-
-<label className="ps-field">
-<span>Estado</span>
-<select
-value={sesionForm.estado}
-onChange={(e) =>
-setSesionForm({ ...sesionForm, estado: e.target.value })
-}
->
-<option value="Pendiente">Pendiente</option>
-<option value="Confirmada">Confirmada</option>
-<option value="Cancelada">Cancelada</option>
-</select>
-</label>
-
-<label className="ps-field">
-<span>Hora de inicio *</span>
-<input
-type="time"
-value={sesionForm.hora_inicio}
-onChange={(e) =>
-setSesionForm({
-...sesionForm,
-hora_inicio: e.target.value,
-})
-}
-required
-/>
-</label>
-
-<label className="ps-field">
-<span>Hora de finalización *</span>
-<input
-type="time"
-value={sesionForm.hora_fin}
-onChange={(e) =>
-setSesionForm({
-...sesionForm,
-hora_fin: e.target.value,
-})
-}
-required
-/>
-</label>
-
-<div className="ps-sesion-actions">
-<button
-type="submit"
-className="ps-btn-primary"
-disabled={savingSesion}
->
-<Save size={17} />
-<span>
-{savingSesion
-? 'Guardando...'
-: editingSesionId
-? 'Actualizar Sesión'
-: 'Guardar Sesión'}
-</span>
-</button>
-
-{editingSesionId && (
-<button
-type="button"
-className="ps-btn-secondary"
-onClick={iniciarNuevaSesion}
->
-Cancelar
-</button>
-)}
-</div>
-</form>
-</div>
-</section>
-</main>
-</div>
-</div>
-)
+  const [activeNav, setActiveNav] = useState('inicio')
+
+  // Datos
+  const [podcasts, setPodcasts] = useState([])
+  const [episodes, setEpisodes] = useState([])
+  const [selectedPodcastId, setSelectedPodcastId] = useState('')
+
+  // Carga
+  const [loadingPodcasts, setLoadingPodcasts] = useState(true)
+  const [loadingEpisodes, setLoadingEpisodes] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  // Formularios de podcasts
+  const [podcastForm, setPodcastForm] = useState(EMPTY_PODCAST)
+  const [editingPodcastId, setEditingPodcastId] = useState(null)
+  const [showPodcastForm, setShowPodcastForm] = useState(false)
+  const [podcastError, setPodcastError] = useState('')
+
+  // Formularios de episodios
+  const [episodeForm, setEpisodeForm] = useState(EMPTY_EPISODE)
+  const [editingEpisodeId, setEditingEpisodeId] = useState(null)
+  const [showEpisodeForm, setShowEpisodeForm] = useState(false)
+  const [episodeError, setEpisodeError] = useState('')
+
+  const [generalError, setGeneralError] = useState('')
+
+  const userEmail = session?.user?.email || ''
+  const rawName =
+    session?.user?.user_metadata?.full_name ||
+    userEmail.split('@')[0] ||
+    'Usuario'
+
+  const displayName =
+    rawName.charAt(0).toUpperCase() + rawName.slice(1)
+
+  const userInitial = displayName.charAt(0).toUpperCase()
+
+  const selectedPodcast = podcasts.find(
+    (podcast) => String(podcast.id) === String(selectedPodcastId)
+  )
+
+  // Solicitudes autenticadas al backend
+  async function apiFetch(endpoint, options = {}) {
+    const token = session?.access_token
+
+    if (!token) {
+      throw new Error('No hay una sesión activa. Inicia sesión nuevamente.')
+    }
+
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(options.headers || {}),
+      },
+    })
+
+    const result = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(
+        result.message ||
+          result.error ||
+          `Error del servidor (${response.status})`
+      )
+    }
+
+    return result
+  }
+
+  // CARGAR PODCASTS
+  async function cargarPodcasts() {
+    setLoadingPodcasts(true)
+    setGeneralError('')
+
+    try {
+      const result = await apiFetch('/podcasts')
+      const lista = Array.isArray(result.data) ? result.data : []
+
+      setPodcasts(lista)
+
+      setSelectedPodcastId((currentId) => {
+        const existe = lista.some(
+          (podcast) => String(podcast.id) === String(currentId)
+        )
+
+        if (existe) return currentId
+
+        return lista.length > 0 ? String(lista[0].id) : ''
+      })
+    } catch (error) {
+      setGeneralError(error.message)
+      setPodcasts([])
+      setSelectedPodcastId('')
+    } finally {
+      setLoadingPodcasts(false)
+    }
+  }
+
+  // CARGAR EPISODIOS DEL PODCAST SELECCIONADO
+  async function cargarEpisodios(podcastId) {
+    if (!podcastId) {
+      setEpisodes([])
+      return
+    }
+
+    setLoadingEpisodes(true)
+    setEpisodeError('')
+
+    try {
+      const result = await apiFetch(
+        `/episodes/podcast/${podcastId}`
+      )
+
+      setEpisodes(Array.isArray(result.data) ? result.data : [])
+    } catch (error) {
+      setEpisodes([])
+      setEpisodeError(error.message)
+    } finally {
+      setLoadingEpisodes(false)
+    }
+  }
+
+  useEffect(() => {
+    cargarPodcasts()
+  }, [session?.access_token])
+
+  useEffect(() => {
+    cargarEpisodios(selectedPodcastId)
+  }, [selectedPodcastId])
+
+  // NAVEGACIÓN
+  function scrollToSection(id, navKey) {
+    if (navKey) setActiveNav(navKey)
+
+    document.getElementById(id)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }
+
+  // FORMULARIO DE PODCAST
+  function iniciarNuevoPodcast() {
+    setEditingPodcastId(null)
+    setPodcastForm(EMPTY_PODCAST)
+    setPodcastError('')
+    setShowPodcastForm(true)
+    scrollToSection('formulario-podcast')
+  }
+
+  function editarPodcast(podcast) {
+    setEditingPodcastId(podcast.id)
+
+    setPodcastForm({
+      name: podcast.name || '',
+      topic: podcast.topic || '',
+      presenter: podcast.presenter || '',
+      description: podcast.description || '',
+    })
+
+    setPodcastError('')
+    setShowPodcastForm(true)
+    scrollToSection('formulario-podcast')
+  }
+
+  async function guardarPodcast(event) {
+    event.preventDefault()
+    setPodcastError('')
+
+    if (!podcastForm.name.trim()) {
+      setPodcastError('El nombre del podcast es obligatorio.')
+      return
+    }
+
+    const payload = {
+      name: podcastForm.name.trim(),
+      topic: podcastForm.topic.trim(),
+      presenter: podcastForm.presenter.trim(),
+      description: podcastForm.description.trim(),
+    }
+
+    setSaving(true)
+
+    try {
+      let result
+
+      if (editingPodcastId) {
+        result = await apiFetch(`/podcasts/${editingPodcastId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        })
+      } else {
+        result = await apiFetch('/podcasts', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+      }
+
+      await cargarPodcasts()
+
+      if (result.data?.id) {
+        setSelectedPodcastId(String(result.data.id))
+      }
+
+      setShowPodcastForm(false)
+      setEditingPodcastId(null)
+      setPodcastForm(EMPTY_PODCAST)
+      setGeneralError('')
+
+      scrollToSection('podcasts', 'podcasts')
+    } catch (error) {
+      setPodcastError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function eliminarPodcast(id) {
+    const confirmar = window.confirm(
+      '¿Seguro que deseas eliminar este podcast? También pueden eliminarse sus episodios asociados.'
+    )
+
+    if (!confirmar) return
+
+    try {
+      await apiFetch(`/podcasts/${id}`, {
+        method: 'DELETE',
+      })
+
+      await cargarPodcasts()
+
+      setEpisodes([])
+      setShowEpisodeForm(false)
+      setShowPodcastForm(false)
+    } catch (error) {
+      setGeneralError(error.message)
+    }
+  }
+
+  // FORMULARIO DE EPISODIOS
+  function iniciarNuevoEpisodio() {
+    if (!selectedPodcastId) {
+      setEpisodeError('Primero debes seleccionar un podcast.')
+      return
+    }
+
+    setEditingEpisodeId(null)
+    setEpisodeForm({
+      ...EMPTY_EPISODE,
+      episode_number: String(episodes.length + 1),
+    })
+    setEpisodeError('')
+    setShowEpisodeForm(true)
+    scrollToSection('formulario-episodio')
+  }
+
+  function editarEpisodio(episode) {
+    setEditingEpisodeId(episode.id)
+
+    setEpisodeForm({
+      title: episode.title || '',
+      episode_number: String(episode.episode_number ?? ''),
+      duration_minutes:
+        episode.duration_minutes == null
+          ? ''
+          : String(episode.duration_minutes),
+      publication_date: episode.publication_date
+        ? String(episode.publication_date).slice(0, 10)
+        : '',
+      status: episode.status || 'draft',
+    })
+
+    setEpisodeError('')
+    setShowEpisodeForm(true)
+    scrollToSection('formulario-episodio')
+  }
+
+  async function guardarEpisodio(event) {
+    event.preventDefault()
+    setEpisodeError('')
+
+    if (!selectedPodcastId) {
+      setEpisodeError('Selecciona un podcast.')
+      return
+    }
+
+    const numero = Number(episodeForm.episode_number)
+    const duracion =
+      episodeForm.duration_minutes === ''
+        ? null
+        : Number(episodeForm.duration_minutes)
+
+    if (!Number.isInteger(numero) || numero <= 0) {
+      setEpisodeError('El número de episodio debe ser un entero positivo.')
+      return
+    }
+
+    if (
+      duracion !== null &&
+      (!Number.isInteger(duracion) || duracion <= 0)
+    ) {
+      setEpisodeError('La duración debe ser un número entero positivo.')
+      return
+    }
+
+    if (
+      episodeForm.status === 'published' &&
+      (
+        !episodeForm.title.trim() ||
+        !episodeForm.publication_date ||
+        !duracion
+      )
+    ) {
+      setEpisodeError(
+        'Para publicar un episodio debes completar el título, la fecha y una duración positiva.'
+      )
+      return
+    }
+
+    const payload = {
+      title: episodeForm.title.trim(),
+      episode_number: numero,
+      duration_minutes: duracion,
+      publication_date: episodeForm.publication_date || null,
+      status: episodeForm.status,
+    }
+
+    setSaving(true)
+
+    try {
+      const endpoint = editingEpisodeId
+        ? `/episodes/podcast/${selectedPodcastId}/${editingEpisodeId}`
+        : `/episodes/podcast/${selectedPodcastId}`
+
+      await apiFetch(endpoint, {
+        method: editingEpisodeId ? 'PUT' : 'POST',
+        body: JSON.stringify(payload),
+      })
+
+      await cargarEpisodios(selectedPodcastId)
+
+      setShowEpisodeForm(false)
+      setEditingEpisodeId(null)
+      setEpisodeForm(EMPTY_EPISODE)
+      setEpisodeError('')
+
+      scrollToSection('episodios', 'episodios')
+    } catch (error) {
+      setEpisodeError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function eliminarEpisodio(id) {
+    const confirmar = window.confirm(
+      '¿Seguro que deseas eliminar este episodio?'
+    )
+
+    if (!confirmar) return
+
+    try {
+      await apiFetch(
+        `/episodes/podcast/${selectedPodcastId}/${id}`,
+        { method: 'DELETE' }
+      )
+
+      await cargarEpisodios(selectedPodcastId)
+    } catch (error) {
+      setEpisodeError(error.message)
+    }
+  }
+
+  const publishedCount = episodes.filter(
+    (episode) => episode.status === 'published'
+  ).length
+
+  const draftCount = episodes.filter(
+    (episode) => episode.status === 'draft'
+  ).length
+
+  return (
+    <div className="ps-layout">
+      {/* MENÚ LATERAL */}
+      <aside className="ps-sidebar">
+        <div
+          className="ps-brand"
+          onClick={() => scrollToSection('inicio', 'inicio')}
+        >
+          <div className="ps-brand-icon">
+            <Mic size={22} />
+          </div>
+          <span>PodStudio</span>
+        </div>
+
+        <nav className="ps-nav">
+          <button
+            type="button"
+            className={`ps-nav-item ${activeNav === 'inicio' ? 'active' : ''}`}
+            onClick={() => scrollToSection('inicio', 'inicio')}
+          >
+            <Home size={18} />
+            <span>Inicio</span>
+          </button>
+
+          <button
+            type="button"
+            className={`ps-nav-item ${activeNav === 'podcasts' ? 'active' : ''}`}
+            onClick={() => scrollToSection('podcasts', 'podcasts')}
+          >
+            <Mic size={18} />
+            <span>Mis podcasts</span>
+          </button>
+
+          <button
+            type="button"
+            className={`ps-nav-item ${activeNav === 'episodios' ? 'active' : ''}`}
+            onClick={() => scrollToSection('episodios', 'episodios')}
+          >
+            <Headphones size={18} />
+            <span>Episodios</span>
+          </button>
+        </nav>
+
+        <div className="ps-sidebar-footer">
+          <button
+            type="button"
+            className="ps-nav-item logout"
+            onClick={onLogout}
+          >
+            <LogOut size={18} />
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* CONTENIDO */}
+      <div className="ps-main">
+        <header className="ps-topbar">
+          <div className="ps-topbar-right">
+            <div className="ps-user-pill">
+              <div className="ps-avatar">{userInitial}</div>
+              <span>Hola, {displayName}</span>
+            </div>
+          </div>
+        </header>
+
+        <main className="ps-content">
+          {generalError && (
+            <div className="ps-form-error" role="alert">
+              {generalError}
+              <button
+                type="button"
+                onClick={() => setGeneralError('')}
+              >
+                Cerrar
+              </button>
+            </div>
+          )}
+
+          {/* INICIO */}
+          <section id="inicio" className="ps-section">
+            <div className="ps-hero-banner">
+              <div className="ps-hero-text">
+                <h1>¡Bienvenida, {displayName}!</h1>
+                <p>
+                  Organiza tus podcasts, administra tus episodios
+                  y comparte tus ideas.
+                </p>
+
+                <button
+                  type="button"
+                  className="ps-btn-primary"
+                  onClick={iniciarNuevoPodcast}
+                >
+                  <Plus size={17} />
+                  <span>Crear podcast</span>
+                </button>
+              </div>
+
+              <div className="ps-hero-visual">
+                <Mic size={90} />
+              </div>
+            </div>
+
+            <div className="ps-kpi-grid">
+              <article className="ps-kpi-card">
+                <div className="ps-kpi-icon purple">
+                  <Mic size={22} />
+                </div>
+                <div>
+                  <span className="ps-kpi-label">Mis podcasts</span>
+                  <strong className="ps-kpi-value">
+                    {podcasts.length}
+                  </strong>
+                </div>
+              </article>
+
+              <article className="ps-kpi-card">
+                <div className="ps-kpi-icon indigo">
+                  <FileAudio size={22} />
+                </div>
+                <div>
+                  <span className="ps-kpi-label">Total episodios</span>
+                  <strong className="ps-kpi-value">
+                    {episodes.length}
+                  </strong>
+                </div>
+              </article>
+
+              <article className="ps-kpi-card">
+                <div className="ps-kpi-icon green">
+                  <BookOpen size={22} />
+                </div>
+                <div>
+                  <span className="ps-kpi-label">Publicados</span>
+                  <strong className="ps-kpi-value">
+                    {publishedCount}
+                  </strong>
+                </div>
+              </article>
+            </div>
+
+            <div className="ps-home-split">
+              <div className="ps-card">
+                <div className="ps-card-header">
+                  <h3>Resumen de episodios</h3>
+                </div>
+
+                <p className="ps-empty-text">
+                  {draftCount} episodios en borrador y {publishedCount}{' '}
+                  publicados en el podcast seleccionado.
+                </p>
+              </div>
+
+              <div className="ps-promo-card">
+                <div>
+                  <h3>PodStudio</h3>
+                  <p>Tu espacio para dar voz a tus ideas.</p>
+                </div>
+                <div className="ps-eq-bars" aria-hidden="true">
+                  {Array.from({ length: 12 }).map((_, index) => (
+                    <span key={index} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* PODCASTS */}
+          <section id="podcasts" className="ps-section">
+            <div className="ps-section-top">
+              <h2>Mis podcasts</h2>
+
+              <button
+                type="button"
+                className="ps-btn-primary"
+                onClick={iniciarNuevoPodcast}
+              >
+                <Plus size={17} />
+                <span>Nuevo podcast</span>
+              </button>
+            </div>
+
+            <div className="ps-card ps-table-card">
+              <div className="ps-table-wrap">
+                <table className="ps-table">
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Tema</th>
+                      <th>Presentador</th>
+                      <th>Descripción</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {loadingPodcasts ? (
+                      <tr>
+                        <td colSpan={5} className="ps-table-empty">
+                          Cargando podcasts...
+                        </td>
+                      </tr>
+                    ) : podcasts.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="ps-table-empty">
+                          Todavía no tienes podcasts registrados.
+                        </td>
+                      </tr>
+                    ) : (
+                      podcasts.map((podcast) => (
+                        <tr key={podcast.id}>
+                          <td className="ps-bold-cell">
+                            {podcast.name}
+                          </td>
+                          <td>{podcast.topic || '—'}</td>
+                          <td>{podcast.presenter || '—'}</td>
+                          <td>{podcast.description || '—'}</td>
+                          <td>
+                            <div className="ps-actions">
+                              <button
+                                type="button"
+                                className="ps-icon-btn edit"
+                                title="Seleccionar podcast"
+                                onClick={() =>
+                                  setSelectedPodcastId(String(podcast.id))
+                                }
+                              >
+                                <BookOpen size={15} />
+                              </button>
+
+                              <button
+                                type="button"
+                                className="ps-icon-btn edit"
+                                title="Editar podcast"
+                                onClick={() => editarPodcast(podcast)}
+                              >
+                                <Pencil size={15} />
+                              </button>
+
+                              <button
+                                type="button"
+                                className="ps-icon-btn delete"
+                                title="Eliminar podcast"
+                                onClick={() => eliminarPodcast(podcast.id)}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          {/* FORMULARIO PODCAST */}
+          {showPodcastForm && (
+            <section id="formulario-podcast" className="ps-section">
+              <div className="ps-card ps-form-card">
+                <div className="ps-form-header">
+                  <button
+                    type="button"
+                    className="ps-back-btn"
+                    onClick={() => setShowPodcastForm(false)}
+                  >
+                    <ArrowLeft size={16} />
+                    <span>Volver</span>
+                  </button>
+
+                  <h2>
+                    {editingPodcastId
+                      ? 'Editar podcast'
+                      : 'Registrar podcast'}
+                  </h2>
+                </div>
+
+                {podcastError && (
+                  <div className="ps-form-error" role="alert">
+                    {podcastError}
+                  </div>
+                )}
+
+                <form onSubmit={guardarPodcast}>
+                  <label className="ps-field">
+                    <span>Nombre del podcast *</span>
+                    <input
+                      type="text"
+                      maxLength={150}
+                      value={podcastForm.name}
+                      onChange={(event) =>
+                        setPodcastForm({
+                          ...podcastForm,
+                          name: event.target.value,
+                        })
+                      }
+                      placeholder="Ej: Voces del futuro"
+                      required
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Tema</span>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={podcastForm.topic}
+                      onChange={(event) =>
+                        setPodcastForm({
+                          ...podcastForm,
+                          topic: event.target.value,
+                        })
+                      }
+                      placeholder="Ej: Tecnología"
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Presentador</span>
+                    <input
+                      type="text"
+                      maxLength={150}
+                      value={podcastForm.presenter}
+                      onChange={(event) =>
+                        setPodcastForm({
+                          ...podcastForm,
+                          presenter: event.target.value,
+                        })
+                      }
+                      placeholder="Nombre del presentador"
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Descripción</span>
+                    <textarea
+                      rows={4}
+                      value={podcastForm.description}
+                      onChange={(event) =>
+                        setPodcastForm({
+                          ...podcastForm,
+                          description: event.target.value,
+                        })
+                      }
+                      placeholder="Describe de qué trata tu podcast..."
+                    />
+                  </label>
+
+                  <div className="ps-form-submit-row">
+                    <button
+                      type="submit"
+                      className="ps-btn-primary"
+                      disabled={saving}
+                    >
+                      <Save size={17} />
+                      <span>
+                        {saving
+                          ? 'Guardando...'
+                          : editingPodcastId
+                            ? 'Actualizar podcast'
+                            : 'Guardar podcast'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="ps-btn-secondary"
+                      onClick={() => setShowPodcastForm(false)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </section>
+          )}
+
+          {/* EPISODIOS */}
+          <section id="episodios" className="ps-section">
+            <div className="ps-section-top">
+              <h2>Gestión de episodios</h2>
+
+              <button
+                type="button"
+                className="ps-btn-primary"
+                onClick={iniciarNuevoEpisodio}
+                disabled={!selectedPodcastId}
+              >
+                <Plus size={17} />
+                <span>Nuevo episodio</span>
+              </button>
+            </div>
+
+            <div className="ps-card ps-form-card">
+              <label className="ps-field">
+                <span>Selecciona un podcast para consultar sus episodios</span>
+                <select
+                  value={selectedPodcastId}
+                  onChange={(event) =>
+                    setSelectedPodcastId(event.target.value)
+                  }
+                >
+                  <option value="">Selecciona un podcast...</option>
+                  {podcasts.map((podcast) => (
+                    <option key={podcast.id} value={podcast.id}>
+                      {podcast.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {selectedPodcast && (
+                <p className="ps-empty-text">
+                  Administrando episodios de:{' '}
+                  <strong>{selectedPodcast.name}</strong>
+                </p>
+              )}
+            </div>
+
+            <div className="ps-card ps-table-card">
+              <div className="ps-table-wrap">
+                <table className="ps-table">
+                  <thead>
+                    <tr>
+                      <th>Número</th>
+                      <th>Título</th>
+                      <th>Duración</th>
+                      <th>Fecha de publicación</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {loadingEpisodes ? (
+                      <tr>
+                        <td colSpan={6} className="ps-table-empty">
+                          Cargando episodios...
+                        </td>
+                      </tr>
+                    ) : !selectedPodcastId ? (
+                      <tr>
+                        <td colSpan={6} className="ps-table-empty">
+                          Selecciona un podcast para ver sus episodios.
+                        </td>
+                      </tr>
+                    ) : episodes.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="ps-table-empty">
+                          Este podcast todavía no tiene episodios.
+                        </td>
+                      </tr>
+                    ) : (
+                      episodes.map((episode) => (
+                        <tr key={episode.id}>
+                          <td>{episode.episode_number}</td>
+                          <td className="ps-bold-cell">
+                            {episode.title || 'Sin título'}
+                          </td>
+                          <td>
+                            {episode.duration_minutes
+                              ? `${episode.duration_minutes} min`
+                              : '—'}
+                          </td>
+                          <td>
+                            {episode.publication_date
+                              ? String(episode.publication_date).slice(0, 10)
+                              : '—'}
+                          </td>
+                          <td>
+                            <span
+                              className={`ps-status-badge ${
+                                episode.status === 'published'
+                                  ? 'activo'
+                                  : 'pendiente'
+                              }`}
+                            >
+                              {episode.status === 'published'
+                                ? 'Publicado'
+                                : 'Borrador'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="ps-actions">
+                              <button
+                                type="button"
+                                className="ps-icon-btn edit"
+                                title="Editar episodio"
+                                onClick={() => editarEpisodio(episode)}
+                              >
+                                <Pencil size={15} />
+                              </button>
+
+                              <button
+                                type="button"
+                                className="ps-icon-btn delete"
+                                title="Eliminar episodio"
+                                onClick={() => eliminarEpisodio(episode.id)}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          {/* FORMULARIO EPISODIO */}
+          {showEpisodeForm && (
+            <section id="formulario-episodio" className="ps-section">
+              <div className="ps-card ps-form-card">
+                <div className="ps-form-header">
+                  <button
+                    type="button"
+                    className="ps-back-btn"
+                    onClick={() => setShowEpisodeForm(false)}
+                  >
+                    <ArrowLeft size={16} />
+                    <span>Volver</span>
+                  </button>
+
+                  <h2>
+                    {editingEpisodeId
+                      ? 'Editar episodio'
+                      : 'Registrar episodio'}
+                  </h2>
+                </div>
+
+                {episodeError && (
+                  <div className="ps-form-error" role="alert">
+                    {episodeError}
+                  </div>
+                )}
+
+                <form onSubmit={guardarEpisodio}>
+                  <label className="ps-field">
+                    <span>Título del episodio</span>
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={episodeForm.title}
+                      onChange={(event) =>
+                        setEpisodeForm({
+                          ...episodeForm,
+                          title: event.target.value,
+                        })
+                      }
+                      placeholder="Ej: El futuro de la inteligencia artificial"
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Número de episodio *</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={episodeForm.episode_number}
+                      onChange={(event) =>
+                        setEpisodeForm({
+                          ...episodeForm,
+                          episode_number: event.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Duración en minutos</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={episodeForm.duration_minutes}
+                      onChange={(event) =>
+                        setEpisodeForm({
+                          ...episodeForm,
+                          duration_minutes: event.target.value,
+                        })
+                      }
+                      placeholder="Ej: 35"
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Fecha de publicación</span>
+                    <input
+                      type="date"
+                      value={episodeForm.publication_date}
+                      onChange={(event) =>
+                        setEpisodeForm({
+                          ...episodeForm,
+                          publication_date: event.target.value,
+                        })
+                      }
+                    />
+                  </label>
+
+                  <label className="ps-field">
+                    <span>Estado del episodio</span>
+                    <select
+                      value={episodeForm.status}
+                      onChange={(event) =>
+                        setEpisodeForm({
+                          ...episodeForm,
+                          status: event.target.value,
+                        })
+                      }
+                    >
+                      <option value="draft">Borrador</option>
+                      <option value="published">Publicado</option>
+                    </select>
+                  </label>
+
+                  <p className="ps-empty-text">
+                    Para publicar un episodio debes completar el título,
+                    la fecha de publicación y una duración positiva.
+                  </p>
+
+                  <div className="ps-form-submit-row">
+                    <button
+                      type="submit"
+                      className="ps-btn-primary"
+                      disabled={saving}
+                    >
+                      <Save size={17} />
+                      <span>
+                        {saving
+                          ? 'Guardando...'
+                          : editingEpisodeId
+                            ? 'Actualizar episodio'
+                            : 'Guardar episodio'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="ps-btn-secondary"
+                      onClick={() => setShowEpisodeForm(false)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </section>
+          )}
+
+          <div className="ps-form-submit-row">
+            <button
+              type="button"
+              className="ps-btn-secondary"
+              onClick={cargarPodcasts}
+            >
+              <RefreshCw size={16} />
+              Actualizar información
+            </button>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
 }
