@@ -1,34 +1,28 @@
-
-
 require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
 const swaggerUi = require("swagger-ui-express");
 
-// Importar documentación OpenAPI
 const openapiDocument = require("../docs/openapi.json");
-
-// Importar middleware y rutas
 const authMiddleware = require("./middlewares/authMiddleware");
 const podcastRoutes = require("./routes/podcastRoutes");
 const episodeRoutes = require("./routes/episodeRoutes");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4000;
 
-// Middlewares generales
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+  })
+);
 app.use(express.json());
 
-// Documentación Swagger
-app.use(
-  "/api-docs",
-  swaggerUi.serve,
-  swaggerUi.setup(openapiDocument)
-);
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapiDocument));
 
-// Ruta principal
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -36,7 +30,6 @@ app.get("/", (req, res) => {
   });
 });
 
-// Ruta de comprobación
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -45,7 +38,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Ruta privada de prueba
 app.get("/api/private", authMiddleware, (req, res) => {
   res.status(200).json({
     success: true,
@@ -56,33 +48,18 @@ app.get("/api/private", authMiddleware, (req, res) => {
   });
 });
 
-// Rutas de podcasts
-app.use("/api/podcasts", podcastRoutes);
+app.use("/api/podcasts", authMiddleware, podcastRoutes);
+app.use("/api/episodes", authMiddleware, episodeRoutes);
 
-// Rutas de episodios
-app.use("/api/episodes", episodeRoutes);
-
-// Ruta no encontrada
 app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Ruta no encontrada"
-  });
+  res.status(404).json({ success: false, message: "Ruta no encontrada" });
 });
 
-// Manejo de errores generales
 app.use((err, req, res, next) => {
   console.error("Error del servidor:", err);
-
-  res.status(500).json({
-    success: false,
-    message: "Error interno del servidor"
-  });
+  res.status(500).json({ success: false, message: "Error interno del servidor" });
 });
 
-// Iniciar servidor
 app.listen(PORT, () => {
-  console.log(
-    `Servidor PodStudio ejecutándose en http://localhost:${PORT}`
-  );
+  console.log(`Servidor PodStudio ejecutándose en http://localhost:${PORT}`);
 });

@@ -3,10 +3,6 @@ const express = require("express");
 const router = express.Router();
 
 const podcastController = require("../controllers/podcastController");
-const authMiddleware = require("../middlewares/authMiddleware");
-
-// Todas las rutas requieren autenticación
-router.use(authMiddleware);
 
 // GET: obtener todos los podcasts
 router.get("/", podcastController.getAll);

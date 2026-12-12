@@ -79,7 +79,7 @@ export default function Dashboard({ session, onLogout }) {
   // Solicitudes autenticadas al backend
   async function apiFetch(endpoint, options = {}) {
     const token = session?.access_token
-
+console.log('TOKEN:', token ? 'EXISTE' : 'NO EXISTE')
     if (!token) {
       throw new Error('No hay una sesión activa. Inicia sesión nuevamente.')
     }
